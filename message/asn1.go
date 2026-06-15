@@ -224,13 +224,25 @@ func parseInt64(bytes []byte) (ret int64, err error) {
 }
 
 func sizeInt64(i int64) (size int) {
-	for ; i != 0 || size == 0; i >>= 8 {
+	// ASN.1 INTEGER uses two's-complement with minimal length.
+	size = 1
+	for i < -128 || i > 127 {
 		size++
+		i >>= 8
 	}
 	return
 }
 
 func writeInt64(bytes *Bytes, i int64) (size int) {
+	size = sizeInt64(i)
+	for remaining := size; remaining > 0; remaining-- {
+		bytes.writeBytes([]byte{byte(i)})
+		i >>= 8
+	}
+	return
+}
+
+func writeUint64(bytes *Bytes, i uint64) (size int) {
 	for ; i != 0 || size == 0; i >>= 8 { // Write at least one byte even if the value is 0
 		bytes.writeBytes([]byte{byte(i)})
 		size++
@@ -713,7 +725,7 @@ func writeTagAndLength(bytes *Bytes, t TagAndLength) (size int) {
 		panic("Can't have a negative length")
 
 	} else if t.Length >= 128 {
-		lengthBytes := writeInt64(bytes, int64(t.Length))
+		lengthBytes := writeUint64(bytes, uint64(t.Length))
 		bytes.writeBytes([]byte{byte(0x80 | byte(lengthBytes))})
 		size += lengthBytes + 1
 

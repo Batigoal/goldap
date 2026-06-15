@@ -17,3 +17,25 @@ func TestWriteLDAPMessage(t *testing.T) {
 		}
 	}
 }
+
+func TestWriteLDAPMessage_MessageID128RoundTrip(t *testing.T) {
+	out := LDAPMessage{
+		messageID:  MessageID(128),
+		protocolOp: UnbindRequest{},
+	}
+
+	wire, err := out.Write()
+	if err != nil {
+		t.Fatalf("unexpected write error: %s", err)
+	}
+
+	in := Bytes{offset: 0, bytes: wire.getBytes()}
+	decoded, err := ReadLDAPMessage(&in)
+	if err != nil {
+		t.Fatalf("unexpected read error: %s", err)
+	}
+
+	if got := decoded.MessageID().Int(); got != 128 {
+		t.Fatalf("wrong messageID after round-trip: got %d, expected 128", got)
+	}
+}
